@@ -1,35 +1,989 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CohortLens · 渠道分析</title>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CohortLens · 渠道留存结构分解与获客成本分析</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:22px 4%;background:#f3f5f8;color:#142942;font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif}header,nav,.row,.legs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid #dce1ea}strong{font-size:21px;letter-spacing:-.7px}strong:before{content:'◩';color:#08786f;margin-right:8px}button,select{cursor:pointer;padding:9px 15px;border:1px solid #dae1ea;background:white;border-radius:12px;font:inherit;color:inherit}button:hover{border-color:#08786f}button.primary{background:#153853;color:white}h1{font-size:28px;letter-spacing:-1px;margin:20px 0 3px}p,h2{margin:4px 0 12px}h2{font-size:17px}small,.sub{color:#566a7e;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:17px 0}.two{grid-template-columns:1.35fr 1fr}section,article,details{background:#fff;border-radius:21px;padding:20px 23px;box-shadow:0 3px 14px #182f4710;min-width:0}b.big{display:block;font:600 30px/1.5 'Segoe UI';letter-spacing:-1px}.note{background:#103852;color:#fff}.note small{color:#bfdae7}.note b{color:#80ead2}.note p{line-height:1.9}i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#a5b8d2;margin:0 5px}i.teal,.bar.teal{background:#078779}.bar{height:11px;border-radius:3px;background:#a5b8d2;margin:6px 0;transition:width .32s}.track{background:#f1f4f8;border-radius:3px}.chartrow{display:grid;grid-template-columns:76px 1fr 65px;align-items:center;gap:10px;margin:14px 0}.chartrow div:last-child{font-size:12px;text-align:right}input{width:100%;accent-color:#078779}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{font-weight:400;padding:8px;border-bottom:1px solid #e8edf2}th{font-size:12px;color:#516b83}td:first-child,th:first-child{text-align:left}details{margin-top:16px}summary{cursor:pointer}#source{background:#def1ed;padding:4px 10px;border-radius:8px;color:#08685d}#err{color:#b72b37}footer{margin:20px 0;color:#586e81}@media(max-width:720px){.grid{grid-template-columns:1fr}body{padding:16px}section,article{padding:16px}h1{font-size:23px}nav{gap:6px}button{padding:8px}b.big{font-size:25px}}
-</style><header><strong>CohortLens</strong><nav><button id="reset">恢复示例</button><button id="export">导出数据</button><button id="load" class="primary">导入 CSV</button><input type="file" accept=".csv" hidden id="file"></nav></header>
-<div class="row"><h1>渠道表现与次日留存</h1><span id="source">模拟数据 · 两期对照</span></div><div class="row"><span class="sub">A 为基准期，B 为观察期。统一渠道占比，比较相同用户结构下的留存表现。</span><select id="filter" aria-label="渠道筛选"></select></div><div role="alert" id="err"></div><main id="kpi" class="grid"></main>
-<div class="grid two"><section><div class="row"><h2>次日留存率</h2><small><i></i>基准 A　<i class="teal"></i>观察 B</small></div><div id="bars"></div><div class="row"><label for="mix" id="mixlabel"></label><small id="weights"></small></div><input id="mix" type="range" min="0" max="100" value="50"></section><article class="note"><small>变化分解　 /　 B − A</small><h2 id="headline"></h2><div id="insight" aria-live="polite"></div></article></div>
-<section><div class="row"><h2>获客与转化明细</h2><small>金额单位：元　 /　 分母为零时显示 —</small></div><div style="overflow:auto"><table><thead><tr id="cols"></tr></thead><tbody id="rows"></tbody></table></div></section>
-<details><summary>数据格式、指标口径与分析限制</summary><p>先导出示例获得模板。仅接受 UTF-8 逗号分隔的四条汇总记录，两期各两条、渠道同名，字段不含引号或逗号。每个用户只归属一个渠道；仅纳入已完整经过次日观察窗口的新增用户。文件仅在浏览器内处理。</p><p>留存率 = 次日回访人数 ÷ 新增人数；获客成本 = 消耗 ÷ 新增人数；点击率 = 点击 ÷ 曝光；点击支付率 = 支付人数 ÷ 点击；每付费用户成本 = 消耗 ÷ 支付人数。支付人数指当期新增中付费的人数。</p><p>固定权重差 = 两渠道留存率变化分别乘以滑块权重后相加。其余差额为观察差减固定权重差，随参照权重而变。两期对比不等同随机实验，不据此判断因果或统计显著性。</p></details><footer>CohortLens　/　Roies　 ·　离线分析　 ·　示例不含平台真实数据</footer>
+  :root {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --ink: #142942;
+    --sub: #566a7e;
+    --line: #dce3ec;
+    --line-soft: #e9eef4;
+    --teal: #078779;
+    --teal-soft: #e1f3ef;
+    --teal-dark: #06685d;
+    --navy: #103852;
+    --navy-2: #194b6b;
+    --slate: #a5b8d2;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --red: #b72b37;
+    --red-soft: #fdecef;
+    --green: #047857;
+    --shadow: 0 3px 14px rgba(24, 47, 71, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: auto;
+    max-width: 1200px;
+    padding: 20px 4% 36px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.58 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  header, nav, .row, .toolbar, .chips {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  header {
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .brand strong {
+    font-size: 21px;
+    letter-spacing: -0.6px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .brand strong::before {
+    content: '◩';
+    color: var(--teal);
+    margin-right: 8px;
+    font-size: 19px;
+  }
+  .brand span {
+    font-size: 12px;
+    color: var(--sub);
+  }
+  button, select {
+    cursor: pointer;
+    padding: 8px 13px;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color .15s, background .15s, color .15s, transform .1s;
+  }
+  button:hover, select:hover { border-color: var(--teal); }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--navy-2); border-color: var(--navy-2); }
+  button.active {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+    color: var(--teal-dark);
+    font-weight: 600;
+  }
+  button.ghost { background: transparent; }
+  button.chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+  }
+  h1 {
+    font-size: 26px;
+    letter-spacing: -0.8px;
+    margin: 18px 0 2px;
+    line-height: 1.25;
+  }
+  h2 { font-size: 16px; margin: 0; letter-spacing: -0.2px; }
+  h3 { font-size: 13.5px; margin: 0 0 8px; color: var(--ink); }
+  p { margin: 6px 0 10px; }
+  small, .sub { color: var(--sub); font-size: 12.5px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--teal-soft);
+    color: var(--teal-dark);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.edit { background: #e6effa; color: #1d4e89; }
+  .toolbar {
+    margin: 12px 0 4px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid var(--line-soft);
+    border-radius: 14px;
+    box-shadow: 0 1px 4px rgba(20, 41, 66, 0.03);
+  }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .toolbar-label {
+    font-size: 12px;
+    color: var(--sub);
+    font-weight: 600;
+    margin-right: 2px;
+  }
+  #err {
+    color: var(--red);
+    background: var(--red-soft);
+    border: 1px solid #f4c6cc;
+    padding: 8px 12px;
+    border-radius: 10px;
+    margin: 10px 0 0;
+    font-size: 13px;
+    display: none;
+  }
+  #err.show { display: block; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 14px 0;
+  }
+  .grid.two {
+    grid-template-columns: 1.38fr 1fr;
+    gap: 14px;
+  }
+  section, article, details {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .kpi-card {
+    padding: 15px 18px;
+  }
+  .kpi-card small { display: block; font-weight: 600; }
+  b.big {
+    display: block;
+    font: 600 26px/1.3 'Segoe UI', 'PingFang SC', sans-serif;
+    letter-spacing: -0.7px;
+    margin: 4px 0 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-sub {
+    font-size: 12.5px;
+    color: var(--sub);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill-delta {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: #eef2f6;
+    color: var(--ink);
+  }
+  .pill-delta.good { background: var(--teal-soft); color: var(--teal-dark); }
+  .pill-delta.bad { background: var(--red-soft); color: var(--red); }
+
+  /* Dark insight card */
+  .note {
+    background: linear-gradient(155deg, #0f3650 0%, #164867 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .note small { color: #b9d6e6; }
+  .note h2 { color: #fff; font-size: 18px; margin: 6px 0 8px; }
+  .note b { color: #7ae9d0; }
+  .note p { line-height: 1.72; font-size: 13.5px; margin: 5px 0 8px; }
+  .decomp-box {
+    margin: 10px 0 12px;
+    padding: 12px 13px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .decomp-row {
+    display: grid;
+    grid-template-columns: 92px 1fr 78px;
+    align-items: center;
+    gap: 8px;
+    margin: 7px 0;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .decomp-row:first-child { margin-top: 2px; }
+  .decomp-row:last-child { margin-bottom: 2px; }
+  .decomp-track {
+    position: relative;
+    height: 10px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .decomp-axis {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.45);
+  }
+  .decomp-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 99px;
+    transition: left .28s, width .28s;
+  }
+  .decomp-fill.pos { background: #5eead4; }
+  .decomp-fill.neg { background: #fda4af; }
+  .decomp-fill.total { background: #fde68a; }
+  .decomp-val { text-align: right; font-weight: 600; white-space: nowrap; }
+  .closure-note {
+    font-size: 11.5px;
+    color: #b9d6e6;
+    margin-top: 6px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.2);
+    padding-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Bars */
+  .legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--slate);
+    margin: 0 4px 0 8px;
+    vertical-align: -1px;
+  }
+  .legend i.teal { background: var(--teal); }
+  .chartrow {
+    display: grid;
+    grid-template-columns: 118px 1fr 122px;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .chartrow .cname {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+  .chartrow .cname em {
+    display: block;
+    font-style: normal;
+    font-size: 11px;
+    color: var(--sub);
+    margin-top: 1px;
+  }
+  .track {
+    background: #f0f4f8;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar {
+    height: 9px;
+    border-radius: 4px;
+    background: var(--slate);
+    margin: 4px 0;
+    transition: width .3s ease;
+  }
+  .bar.teal { background: var(--teal); }
+  .bar.dim { opacity: 0.7; }
+  .chartrow .vals {
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .chartrow.highlight {
+    background: #f7fafc;
+    border: 1px solid var(--line-soft);
+    padding: 8px 10px;
+    border-radius: 12px;
+    margin: 10px -10px;
+  }
+  .mix-panel {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--teal);
+    cursor: pointer;
+  }
+  .weight-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+  }
+  .wtag {
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #f0f4f8;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+  }
+  th, td {
+    font-weight: 400;
+    padding: 8px 9px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  th {
+    font-size: 12px;
+    color: #4f667c;
+    font-weight: 600;
+    background: #f8fafc;
+  }
+  td:first-child, th:first-child { text-align: left; }
+  tr.period-b td:first-child { color: var(--teal-dark); font-weight: 600; }
+  tr.group-sep td { border-top: 2px solid var(--line); }
+  td input.cell-edit {
+    width: 82px;
+    padding: 4px 6px;
+    border: 1px solid #b8cae0;
+    border-radius: 6px;
+    text-align: right;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: #f8fbff;
+  }
+  td input.cell-edit:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(7, 135, 121, 0.16);
+  }
+
+  details { margin-top: 14px; }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  details p { font-size: 13px; color: var(--sub); line-height: 1.75; }
+  code {
+    background: #f0f4f8;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  footer {
+    margin: 18px 0 0;
+    color: var(--sub);
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  @media (max-width: 960px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .grid.two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 14px 12px 28px; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+    section, article, details { padding: 14px 15px; border-radius: 15px; }
+    h1 { font-size: 21px; }
+    b.big { font-size: 22px; }
+    .chartrow { grid-template-columns: 78px 1fr 88px; gap: 7px; }
+    .decomp-row { grid-template-columns: 76px 1fr 68px; font-size: 12px; }
+    button, select { padding: 7px 10px; font-size: 12.5px; }
+    .brand span { display: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>CohortLens</strong>
+      <span>渠道留存结构分解与获客成本复盘（离线单文件）</span>
+    </div>
+    <nav>
+      <button id="toggle-edit" title="开启后可直接在表格中修改数值进行推演">模拟推演</button>
+      <button id="reset">恢复当前场景</button>
+      <button id="export">导出 CSV</button>
+      <button id="load" class="primary">导入 CSV</button>
+      <input type="file" accept=".csv" hidden id="file">
+    </nav>
+  </header>
+
+  <div class="row">
+    <div>
+      <h1>渠道表现与次日留存结构分解</h1>
+      <div class="sub">A 为基准期，B 为观察期。支持 2–6 个渠道，通过精确 Kitagawa 分解区分「真实留存变化」与「流量占比变化」。</div>
+    </div>
+    <span id="source" class="badge">模拟数据 · 两期对照</span>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <span class="toolbar-label">预设场景</span>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div class="toolbar-group">
+      <span class="toolbar-label">视图筛选</span>
+      <select id="filter" aria-label="渠道筛选"></select>
+    </div>
+  </div>
+
+  <div role="alert" id="err"></div>
+
+  <main id="kpi" class="grid"></main>
+
+  <div class="grid two">
+    <section>
+      <div class="row">
+        <h2>各渠道次日留存与占比对照</h2>
+        <small class="legend"><i></i>基准 A <i class="teal"></i>观察 B</small>
+      </div>
+      <div id="bars"></div>
+
+      <div class="mix-panel" id="mix-panel">
+        <div class="row">
+          <div class="toolbar-group">
+            <span class="toolbar-label">分解参照</span>
+            <div class="chips" id="ref-modes">
+              <button class="chip active" data-mode="midpoint">中点对称 (Kitagawa)</button>
+              <button class="chip" data-mode="A">基准 A 结构</button>
+              <button class="chip" data-mode="B">观察 B 结构</button>
+              <button class="chip" data-mode="custom">自定义主渠道占比</button>
+            </div>
+          </div>
+          <small id="weights-summary"></small>
+        </div>
+        <div class="slider-row" id="slider-row" style="display:none">
+          <label for="mix" id="mixlabel" class="sub" style="white-space:nowrap;font-weight:600"></label>
+          <input id="mix" type="range" min="0" max="100" value="50">
+          <span id="mix-val" class="sub" style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">50%</span>
+        </div>
+        <div class="weight-tags" id="weight-tags"></div>
+      </div>
+    </section>
+
+    <article class="note">
+      <div>
+        <small>Kitagawa 变化分解　 /　 B − A</small>
+        <h2 id="headline"></h2>
+        <div class="decomp-box" id="decomp-box"></div>
+        <div id="insight" aria-live="polite"></div>
+      </div>
+      <small id="footnote" style="margin-top:8px;display:block">描述性结构分解，不等同随机对照实验，不据此单独推断因果或统计显著性。</small>
+    </article>
+  </div>
+
+  <section style="margin-top:14px">
+    <div class="row">
+      <h2>获客与转化明细</h2>
+      <small id="table-hint">金额单位：元　 /　 分母为零时显示 —　 /　 可切换右上角「模拟推演」直接改数</small>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="cols"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>数据格式、指标口径与 Kitagawa 分解公式</summary>
+    <p>1. <strong>CSV 规范（向后兼容 4 行两渠道模板）</strong>：UTF-8 逗号分隔，首行为 <code>时期,渠道,消耗,曝光,点击,新增,次日回访,支付人数</code>。支持 <strong>2–6 个渠道</strong>，A/B 两期需包含完全相同的渠道名（共 4–12 行数据，最大 64 KB）。渠道名限 12 字符，以中文、字母或数字开头，不含引号或逗号。满足 <code>曝光 ≥ 点击 ≥ 新增 &gt; 0</code>，且 <code>回访 ≤ 新增</code>、<code>支付人数 ≤ 新增</code>。所有文件仅在浏览器本地解析，不上传任何服务器。</p>
+    <p>2. <strong>精确中点对称分解（Kitagawa / Oaxaca）</strong>：令 <code>w<sub>t,i</sub></code> 为第 <code>t</code> 期渠道 <code>i</code> 的新增占比，<code>r<sub>t,i</sub></code> 为次日留存率，中点 <code>w̄<sub>i</sub> = (w<sub>A,i</sub> + w<sub>B,i</sub>) / 2</code>、<code>r̄<sub>i</sub> = (r<sub>A,i</sub> + r<sub>B,i</sub>) / 2</code>。则总留存变化满足严格闭合：<code>ΔR = Σ w̄<sub>i</sub>(r<sub>B,i</sub> − r<sub>A,i</sub>) + Σ r̄<sub>i</sub>(w<sub>B,i</sub> − w<sub>A,i</sub>)</code>。第一项为<strong>渠道内效应</strong>（剔除结构变化后的真实留存变化），第二项为<strong>结构效应</strong>（新增来源占比变动带来的表观变化）。</p>
+    <p>3. <strong>固定占比参照</strong>：选择「基准 A 结构」「观察 B 结构」或「自定义主渠道占比」时，以所选固定权重计算两期留存差（固定权重差 = <code>Σ wᵢ(r_{B,i} − r_{A,i})</code>），差额 = 实际变化 − 固定权重差。多渠道拖动主渠道滑块时，其余渠道按其两期均值占比等比缩放。</p>
+    <p>4. <strong>成本与转化指标</strong>：获客成本 (CAC) = 消耗 ÷ 新增；每付费用户成本 (CPP) = 消耗 ÷ 支付人数；新增付费率 = 支付人数 ÷ 新增；点击→新增 = 新增 ÷ 点击。分母为零时显示「—」。工具未纳入客单价、退款与长期复购，不能单独据此估算利润或 LTV。</p>
+  </details>
+
+  <footer>
+    <span>CohortLens · Roies · 离线单文件分析工作台</span>
+    <span>内置场景均为模拟数据，不含任何平台真实经营数据 · MITNC-1.0</span>
+  </footer>
+
 <script>
-const $=id=>document.getElementById(id), template=`时期,渠道,消耗,曝光,点击,新增,次日回访,支付人数
+const $ = id => document.getElementById(id);
+const HEAD = '时期,渠道,消耗,曝光,点击,新增,次日回访,支付人数';
+
+const PRESETS = [
+  {
+    id: 'simpson',
+    name: '辛普森悖论（2渠道）',
+    source: '模拟数据 · 辛普森悖论',
+    csv: `${HEAD}
 A,站内搜索,32000,800000,40000,8000,3600,800
 A,外部分享,6000,400000,10000,2000,400,120
 B,站内搜索,8800,200000,11000,2000,940,210
-B,外部分享,22400,1600000,48000,8000,1760,520`;
-const head=template.split('\n')[0],rate=(n,d)=>d?n/d:null,fmt=n=>n==null?'—':n.toFixed(2),pct=n=>n==null?'—':fmt(n*100)+'%',delta=n=>(n>0.0000001?'+':'')+fmt(Math.abs(n)<1e-8?0:n*100)+' 个百分点';
-let data,groups;
-function parse(raw){const [header,...lines]=raw.trim().split(/\r?\n/);if(header!==head||lines.length!==4)throw Error('请按导出模板填写表头和 A、B 各两行数据');
-const result=lines.map((l,i)=>{const [t,g,...nums]=l.split(',');let [cost,imp,clk,n,r,pay]=nums.map(Number);
-if(!/^[AB]$/.test(t)||!/^([\p{L}\p{N}][\p{L}\p{N} _-]{0,11})$/u.test(g)||nums.length!==6||nums.some((v,j)=>!(j===0?/^\d+(\.\d{1,2})?$/:/^\d+$/).test(v)||Number(v)>1e12)||!n||imp<clk||clk<n||n<r||n<pay)throw Error(`第 ${i+2} 行有误：渠道限 12 字，曝光 ≥ 点击 ≥ 新增 > 0，回访和支付各不超过新增`);return {t,g,cost,imp,clk,n,r,pay}});
-if(new Set(result.map(d=>d.g)).size!==2||new Set(result.map(d=>d.t+d.g)).size!==4)throw Error('两期需各有相同的两个渠道，且不能重复');return result}
-function init(raw,source){data=parse(raw);groups=[...new Set(data.map(d=>d.g))];$('filter').replaceChildren(...['全部渠道',...groups].map((s,i)=>new Option(s,i)));$('mix').value=50;$('source').textContent=source;$('err').textContent='';draw()}
-function total(arr){return arr.reduce((s,d)=>{for(let k of ['cost','imp','clk','n','r','pay'])s[k]=(s[k]||0)+d[k];return s},{})}
-const retention=d=>d.r/d.n;
-function draw(){let idx=+$('filter').value,selected=data.filter(d=>!idx||d.g===groups[idx-1]),pair=a=>['A','B'].map(t=>total(a.filter(d=>d.t===t))),[a,b]=pair(selected),diff=retention(b)-retention(a),w=idx?2-idx:+$('mix').value/100;
-let by=groups.map(g=>pair(data.filter(d=>d.g===g))),fixed=[0,1].map(k=>w*retention(by[0][k])+(1-w)*retention(by[1][k])),within=fixed[1]-fixed[0];
-$('kpi').innerHTML=[['次日留存率',pct(retention(b)),delta(diff)],['获客成本','¥ '+fmt(b.cost/b.n),'基准 ¥ '+fmt(a.cost/a.n)],['每付费用户成本',b.pay?'¥ '+fmt(b.cost/b.pay):'—','基准 '+(a.pay?'¥ '+fmt(a.cost/a.pay):'—')]].map(([t,v,h])=>`<section><small>${t} · B</small><b class="big">${v}</b><span>${h}</span></section>`).join('');
-let rows=idx?[[groups[idx-1],retention(a),retention(b)]]:[['实际整体',retention(a),retention(b)],...by.map(([x,y],i)=>[groups[i],retention(x),retention(y)]),['固定占比',...fixed]];
-$('bars').innerHTML=rows.map(([name,x,y])=>`<div class="chartrow"><div style="overflow-wrap:anywhere">${name}</div><div>${[x,y].map((v,i)=>`<div class="track"><div class="bar ${i?'teal':''}" style="width:${v*100}%"></div></div>`).join('')}</div><div>${pct(x)}<br>${pct(y)}</div></div>`).join('');
-$('mix').disabled=!!idx;$('mixlabel').textContent=idx?'单渠道视图':groups[0]+' 的固定占比';$('weights').textContent=idx?'切换至全部可调节':Math.round(w*100)+'% / '+Math.round((1-w)*100)+'%';
-let reverse=diff*within< -1e-10;$('headline').textContent=idx?'单渠道变化':reverse?'调整渠道占比后，趋势反转':'对比实际与固定占比';
-$('insight').innerHTML=idx?`<p>次日留存率变化 <b>${delta(diff)}</b>，新增人数由 ${a.n} 变为 ${b.n}。</p><p>点击支付率由 ${pct(a.pay/a.clk)} 变为 ${pct(b.pay/b.clk)}。请结合流量来源、素材和注册路径排查。</p>`:`<p>${groups[0]} 的新增占比由 ${pct(by[0][0].n/a.n)} 变为 ${pct(by[0][1].n/b.n)}。两期均按 ${pct(w)} 计算时，留存率变化 <b>${delta(within)}</b>。</p><p>实际变化与固定占比结果相差 <b>${delta(diff-within)}</b>。${reverse?'先核对渠道预算和流量来源，再判断是否需要调整新手体验。':'结合各渠道的获客成本和回访质量判断投放取舍。'}</p><small>描述性对比，不能单独证明因果关系。</small>`;
-$('cols').innerHTML=['渠道 / 时期','消耗','曝光','点击率','新增','次日回访','支付人数','点击支付率','付费成本'].map(s=>`<th>${s}</th>`).join('');$('rows').innerHTML=selected.map(d=>`<tr>${[d.g+' / '+d.t,fmt(d.cost),d.imp.toLocaleString(),pct(d.clk/d.imp),d.n,d.r,d.pay,pct(d.pay/d.clk),fmt(rate(d.cost,d.pay))].map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}
-$('filter').onchange=$('mix').oninput=draw;$('reset').onclick=()=>init(template,'模拟数据 · 两期对照');$('reset').click();$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>65536)throw Error('文件超过 64 KB');init(await file.text(),'本地导入 · 两期对照')}catch(err){$('err').textContent=err.message+'。仍显示上次有效数据。'}finally{e.target.value=''}};
-$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[head,...data.map(d=>[d.t,d.g,d.cost,d.imp,d.clk,d.n,d.r,d.pay].join(','))].join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='cohort-lens.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-</script></html>
+B,外部分享,22400,1600000,48000,8000,1760,520`
+  },
+  {
+    id: 'cac-trap',
+    name: '低价扩量陷阱（3渠道）',
+    source: '模拟数据 · 低价扩量',
+    csv: `${HEAD}
+A,搜索关键词,24000,600000,30000,6000,2760,600
+A,创作者合作,16000,500000,20000,4000,1440,320
+A,信息流泛投,6000,500000,15000,2000,360,70
+B,搜索关键词,20000,520000,26000,5000,2350,505
+B,创作者合作,14000,460000,18000,3500,1295,287
+B,信息流泛投,21000,1900000,52000,9500,1615,285`
+  },
+  {
+    id: 'real-drop',
+    name: '体验真下滑（3渠道）',
+    source: '模拟数据 · 体验下滑',
+    csv: `${HEAD}
+A,站内推荐,18000,900000,45000,6000,2520,540
+A,搜索自然,10000,400000,20000,3000,1380,330
+A,社媒拉新,12000,600000,18000,3000,840,180
+B,站内推荐,19500,920000,46000,6100,2074,408
+B,搜索自然,10500,410000,20500,3100,1240,279
+B,社媒拉新,12200,610000,18300,3000,660,129`
+  }
+];
+
+const rate = (n, d) => d ? n / d : null;
+const fmt = n => n == null ? '—' : n.toFixed(2);
+const fmtMoney = n => n == null ? '—' : '¥ ' + n.toFixed(2);
+const pctShort = n => n == null ? '—' : ((n * 100) % 1 === 0 ? (n * 100).toFixed(0) : (n * 100).toFixed(1)) + '%';
+const pct = n => n == null ? '—' : (n * 100).toFixed(2) + '%';
+const pp = (n, withSign = true) => {
+  if (n == null || !isFinite(n)) return '—';
+  const v = Math.abs(n) < 1e-9 ? 0 : n * 100;
+  return (withSign && v > 0 ? '+' : '') + v.toFixed(2) + ' pp';
+};
+
+let currentPresetId = PRESETS[0].id;
+let data = [];
+let groups = [];
+let refMode = 'midpoint'; // 'midpoint' | 'A' | 'B' | 'custom'
+let editMode = false;
+let customW0 = 0.5;
+let sourceLabel = PRESETS[0].source;
+
+function showErr(msg) {
+  const el = $('err');
+  if (msg) { el.textContent = msg; el.classList.add('show'); }
+  else { el.textContent = ''; el.classList.remove('show'); }
+}
+
+function parseCSV(raw) {
+  const lines = raw.replace(/^\uFEFF/, '').trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 5) throw Error('请按模板填写表头和 A、B 两期数据（每期至少 2 个渠道）');
+  const [header, ...body] = lines;
+  if (header.trim() !== HEAD) throw Error(`表头不匹配，应为：${HEAD}`);
+  if (body.length < 4 || body.length > 12 || body.length % 2 !== 0) {
+    throw Error('数据行需为 4–12 行偶数（支持 2–6 个渠道，A/B 两期各一行）');
+  }
+  const result = body.map((line, i) => {
+    const cols = line.split(',').map(s => s.trim());
+    if (cols.length !== 8) throw Error(`第 ${i + 2} 行字段数量不为 8`);
+    const [t, g, ...nums] = cols;
+    if (!/^[AB]$/.test(t)) throw Error(`第 ${i + 2} 行时期只能为 A 或 B`);
+    if (!/^([\p{L}\p{N}][\p{L}\p{N} _-]{0,11})$/u.test(g)) {
+      throw Error(`第 ${i + 2} 行渠道名需为 1–12 个字符，以中文/字母/数字开头`);
+    }
+    if (nums.some((v, j) => !(j === 0 ? /^\d+(\.\d{1,2})?$/ : /^\d+$/).test(v) || Number(v) > 1e12)) {
+      throw Error(`第 ${i + 2} 行数值格式有误（消耗最多两位小数，其余为非负整数）`);
+    }
+    const [cost, imp, clk, n, r, pay] = nums.map(Number);
+    if (!n || imp < clk || clk < n || n < r || n < pay) {
+      throw Error(`第 ${i + 2} 行逻辑校验失败：须满足 曝光 ≥ 点击 ≥ 新增 > 0，且回访、支付均不超过新增`);
+    }
+    return { t, g, cost, imp, clk, n, r, pay };
+  });
+
+  const gA = new Set(result.filter(d => d.t === 'A').map(d => d.g));
+  const gB = new Set(result.filter(d => d.t === 'B').map(d => d.g));
+  if (gA.size < 2 || gA.size > 6 || gA.size !== gB.size) {
+    throw Error('A、B 两期需包含相同的 2–6 个渠道且不能重复');
+  }
+  for (const g of gA) {
+    if (!gB.has(g)) throw Error(`渠道「${g}」在 B 期缺失，请保持两期渠道同名`);
+  }
+  if (new Set(result.map(d => d.t + '\0' + d.g)).size !== result.length) {
+    throw Error('同一时期存在重复渠道');
+  }
+  return result;
+}
+
+function sumRows(arr) {
+  return arr.reduce((s, d) => {
+    for (const k of ['cost', 'imp', 'clk', 'n', 'r', 'pay']) s[k] += d[k];
+    return s;
+  }, { cost: 0, imp: 0, clk: 0, n: 0, r: 0, pay: 0 });
+}
+
+function getPeriodPair(rows) {
+  return [
+    sumRows(rows.filter(d => d.t === 'A')),
+    sumRows(rows.filter(d => d.t === 'B'))
+  ];
+}
+
+function getWeights(byGroup, totA, totB) {
+  const wA = byGroup.map(([a]) => a.n / totA.n);
+  const wB = byGroup.map(([, b]) => b.n / totB.n);
+  if (refMode === 'A') return wA;
+  if (refMode === 'B') return wB;
+  if (refMode === 'midpoint') return wA.map((v, i) => (v + wB[i]) / 2);
+  // custom: set channel 0 to customW0, scale others proportionally to midpoint weights
+  const restMid = wA.slice(1).map((v, i) => (v + wB[i + 1]) / 2);
+  const restSum = restMid.reduce((s, x) => s + x, 0);
+  const rem = 1 - customW0;
+  const scaled = restMid.map(x => restSum > 0 ? rem * (x / restSum) : rem / restMid.length);
+  return [customW0, ...scaled];
+}
+
+function loadCSV(raw, label, presetId = null) {
+  data = parseCSV(raw);
+  groups = [...new Set(data.map(d => d.g))];
+  sourceLabel = label;
+  if (presetId) currentPresetId = presetId;
+  const prevIdx = +$('filter').value || 0;
+  $('filter').replaceChildren(...['全部渠道', ...groups].map((s, i) => new Option(s, i)));
+  $('filter').value = prevIdx <= groups.length ? prevIdx : 0;
+  $('source').textContent = label;
+  $('source').className = 'badge' + (label.startsWith('本地导入') ? ' edit' : '');
+  updatePresetButtons();
+  showErr('');
+  draw();
+}
+
+function renderPresets() {
+  const host = $('presets');
+  host.innerHTML = PRESETS.map(p =>
+    `<button class="chip" data-preset="${p.id}">${p.name}</button>`
+  ).join('');
+  host.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      const p = PRESETS.find(x => x.id === btn.dataset.preset);
+      if (p) {
+        refMode = 'midpoint';
+        customW0 = 0.5;
+        $('mix').value = 50;
+        syncRefButtons();
+        loadCSV(p.csv, p.source, p.id);
+      }
+    };
+  });
+}
+
+function updatePresetButtons() {
+  $('presets').querySelectorAll('button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.preset === currentPresetId && sourceLabel.startsWith('模拟数据'));
+  });
+}
+
+function syncRefButtons() {
+  $('ref-modes').querySelectorAll('button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === refMode);
+  });
+  $('slider-row').style.display = (refMode === 'custom' && +$('filter').value === 0) ? 'flex' : 'none';
+}
+
+function draw() {
+  const idx = +$('filter').value || 0;
+  const isSingle = idx > 0;
+  const selectedRows = isSingle ? data.filter(d => d.g === groups[idx - 1]) : data;
+  const [totA, totB] = getPeriodPair(selectedRows);
+  const retA = totA.r / totA.n;
+  const retB = totB.r / totB.n;
+  const diff = retB - retA;
+
+  const [allA, allB] = getPeriodPair(data);
+  const byGroup = groups.map(g => getPeriodPair(data.filter(d => d.g === g)));
+  const wRef = getWeights(byGroup, allA, allB);
+
+  const wA = byGroup.map(([a]) => a.n / allA.n);
+  const wB = byGroup.map(([, b]) => b.n / allB.n);
+  const rA = byGroup.map(([a]) => a.r / a.n);
+  const rB = byGroup.map(([, b]) => b.r / b.n);
+
+  // Exact Kitagawa / Oaxaca decomposition when midpoint, or fixed-weight + residual otherwise
+  const within = byGroup.reduce((s, _, i) => s + wRef[i] * (rB[i] - rA[i]), 0);
+  const mixEffect = refMode === 'midpoint'
+    ? byGroup.reduce((s, _, i) => s + ((rA[i] + rB[i]) / 2) * (wB[i] - wA[i]), 0)
+    : (diff - within);
+
+  const fixedRetA = byGroup.reduce((s, _, i) => s + wRef[i] * rA[i], 0);
+  const fixedRetB = byGroup.reduce((s, _, i) => s + wRef[i] * rB[i], 0);
+
+  const cacA = totA.cost / totA.n, cacB = totB.cost / totB.n;
+  const cppA = rate(totA.cost, totA.pay), cppB = rate(totB.cost, totB.pay);
+  const payRateA = totA.pay / totA.n, payRateB = totB.pay / totB.n;
+
+  const deltaClass = (v, invert = false) => {
+    if (v == null || Math.abs(v) < 1e-8) return '';
+    return (invert ? v < 0 : v > 0) ? 'good' : 'bad';
+  };
+
+  $('kpi').innerHTML = [
+    ['次日留存率 · B', pct(retB), `<span class="pill-delta ${deltaClass(diff)}">${pp(diff)}</span><span>基准 ${pct(retA)}</span>`],
+    ['获客成本 (CAC) · B', fmtMoney(cacB), `<span class="pill-delta ${deltaClass(cacB - cacA, true)}">${cacB >= cacA ? '+' : ''}${(cacB - cacA).toFixed(2)} 元</span><span>基准 ${fmtMoney(cacA)}</span>`],
+    ['每付费用户成本 · B', cppB != null ? fmtMoney(cppB) : '—', (cppA != null && cppB != null ? `<span class="pill-delta ${deltaClass(cppB - cppA, true)}">${cppB >= cppA ? '+' : ''}${(cppB - cppA).toFixed(2)} 元</span>` : '') + `<span>基准 ${cppA != null ? fmtMoney(cppA) : '—'}</span>`],
+    ['新增付费率 · B', pct(payRateB), `<span class="pill-delta ${deltaClass(payRateB - payRateA)}">${pp(payRateB - payRateA)}</span><span>基准 ${pct(payRateA)}</span>`]
+  ].map(([t, v, h]) => `<section class="kpi-card"><small>${t}</small><b class="big">${v}</b><div class="kpi-sub">${h}</div></section>`).join('');
+
+  // Bars
+  const barRows = isSingle
+    ? [[groups[idx - 1], `新增 ${totA.n.toLocaleString()} → ${totB.n.toLocaleString()}`, retA, retB, false]]
+    : [
+        ['实际整体', allA.n === allB.n ? `新增 ${allA.n.toLocaleString()}（持平）` : `新增 ${allA.n.toLocaleString()}→${allB.n.toLocaleString()}`, allA.r / allA.n, allB.r / allB.n, true],
+        ['固定结构参照', refMode === 'midpoint' ? 'Kitagawa 中点' : refMode === 'A' ? '按基准 A 占比' : refMode === 'B' ? '按观察 B 占比' : '自定义权重', fixedRetA, fixedRetB, true],
+        ...byGroup.map(([a, b], i) => [groups[i], `占比 ${pctShort(wA[i])}→${pctShort(wB[i])}`, rA[i], rB[i], false])
+      ];
+
+  $('bars').innerHTML = barRows.map(([name, meta, x, y, hi]) => `
+    <div class="chartrow ${hi ? 'highlight' : ''}">
+      <div class="cname"><strong>${name}</strong><em>${meta}</em></div>
+      <div>
+        <div class="track"><div class="bar" style="width:${Math.min(100, x * 100)}%"></div></div>
+        <div class="track"><div class="bar teal" style="width:${Math.min(100, y * 100)}%"></div></div>
+      </div>
+      <div class="vals">A ${pct(x)}<br>B ${pct(y)} (${pp(y - x)})</div>
+    </div>
+  `).join('');
+
+  // Mix panel controls
+  $('mix-panel').style.display = isSingle ? 'none' : 'block';
+  syncRefButtons();
+  $('mixlabel').textContent = `${groups[0]} 固定占比`;
+  $('mix-val').textContent = Math.round(customW0 * 100) + '%';
+  $('weights-summary').textContent = refMode === 'midpoint'
+    ? '中点权重 = (A 占比 + B 占比) / 2'
+    : '当前为固定权重比较模式';
+  $('weight-tags').innerHTML = groups.map((g, i) =>
+    `<span class="wtag">${g}：${(wRef[i] * 100).toFixed(1)}%</span>`
+  ).join('');
+
+  // Insight card + bidirectional decomposition bars
+  const maxMag = Math.max(Math.abs(diff), Math.abs(within), Math.abs(mixEffect), 0.01) * 1.15;
+  const barStyle = (val) => {
+    const halfPct = Math.min(50, (Math.abs(val) / maxMag) * 50);
+    return val >= 0
+      ? `left:50%;width:${halfPct}%`
+      : `left:${50 - halfPct}%;width:${halfPct}%`;
+  };
+
+  if (isSingle) {
+    $('headline').textContent = `单渠道复盘：${groups[idx - 1]}`;
+    $('decomp-box').innerHTML = `
+      <div class="decomp-row"><span>次日留存变化</span><div class="decomp-track"><div class="decomp-axis"></div><div class="decomp-fill ${diff >= 0 ? 'pos' : 'neg'}" style="${barStyle(diff)}"></div></div><span class="decomp-val">${pp(diff)}</span></div>
+      <div class="decomp-row"><span>付费率变化</span><div class="decomp-track"><div class="decomp-axis"></div><div class="decomp-fill ${payRateB - payRateA >= 0 ? 'pos' : 'neg'}" style="${barStyle(payRateB - payRateA)}"></div></div><span class="decomp-val">${pp(payRateB - payRateA)}</span></div>
+    `;
+    $('insight').innerHTML = `
+      <p>单渠道新增人数由 ${totA.n.toLocaleString()} 变为 ${totB.n.toLocaleString()}，次日留存变化 <b>${pp(diff)}</b>。</p>
+      <p>点击→新增由 ${pct(totA.n / totA.clk)} 变为 ${pct(totB.n / totB.clk)}，新增付费率由 ${pct(payRateA)} 变为 ${pct(payRateB)}。建议核对素材承诺、落地页与新客首日引导路径。</p>
+    `;
+  } else {
+    const reverse = diff * within < -1e-9;
+    const cacTrap = (cacB < cacA) && (cppB != null && cppA != null && cppB > cppA);
+    $('headline').textContent = reverse
+      ? '出现结构反转（辛普森悖论）'
+      : cacTrap
+        ? '新增变便宜，但付费变贵'
+        : Math.abs(within) >= Math.abs(mixEffect)
+          ? '变化主要由渠道内表现驱动'
+          : '变化主要由流量结构迁移驱动';
+
+    $('decomp-box').innerHTML = `
+      <div class="decomp-row"><span>实际总变化</span><div class="decomp-track"><div class="decomp-axis"></div><div class="decomp-fill total" style="${barStyle(diff)}"></div></div><span class="decomp-val">${pp(diff)}</span></div>
+      <div class="decomp-row"><span>渠道内效应</span><div class="decomp-track"><div class="decomp-axis"></div><div class="decomp-fill ${within >= 0 ? 'pos' : 'neg'}" style="${barStyle(within)}"></div></div><span class="decomp-val">${pp(within)}</span></div>
+      <div class="decomp-row"><span>结构效应</span><div class="decomp-track"><div class="decomp-axis"></div><div class="decomp-fill ${mixEffect >= 0 ? 'pos' : 'neg'}" style="${barStyle(mixEffect)}"></div></div><span class="decomp-val">${pp(mixEffect)}</span></div>
+      <div class="closure-note">
+        <span>闭合核验：${pp(within)} + (${pp(mixEffect)}) = ${pp(within + mixEffect)}</span>
+        <span>${refMode === 'midpoint' ? '精确对称闭合' : '残差随参照权重变化'}</span>
+      </div>
+    `;
+
+    const topShift = groups
+      .map((g, i) => ({ g, d: wB[i] - wA[i] }))
+      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+
+    $('insight').innerHTML = `
+      <p>整体留存变化 <b>${pp(diff)}</b>，其中渠道内真实留存贡献 <b>${pp(within)}</b>，渠道占比变动贡献 <b>${pp(mixEffect)}</b>（最大占比变化：${topShift.g} ${pp(topShift.d)}）。</p>
+      <p>${reverse
+        ? '表观留存与固定结构趋势相反：请先复核预算迁移与流量来源质量，不要误判为产品体验恶化。'
+        : cacTrap
+          ? '新增获客成本虽降，但新增付费率从 ' + pct(payRateA) + ' 降至 ' + pct(payRateB) + '，每付费用户成本反而抬升，需警惕低质泛流量扩量。'
+          : '结合各渠道 CAC、付费成本与留存变化，优先排查核心占比渠道的回访质量。'
+      }</p>
+    `;
+  }
+
+  // Detail Table
+  const cols = ['渠道 / 时期', '新增占比', '消耗', '曝光', '点击率', '点击→新增', '新增', '次日回访', '次日留存', '支付人数', '新增付费率', '获客成本', '付费成本'];
+  $('cols').innerHTML = cols.map(s => `<th>${s}</th>`).join('');
+
+  const ordered = [];
+  const activeGroups = isSingle ? [groups[idx - 1]] : groups;
+  activeGroups.forEach((g, gi) => {
+    ['A', 'B'].forEach((t, ti) => {
+      const row = data.find(d => d.g === g && d.t === t);
+      if (row) ordered.push({ row, isFirstOfGroup: gi > 0 && ti === 0 });
+    });
+  });
+
+  $('rows').innerHTML = ordered.map(({ row: d, isFirstOfGroup }) => {
+    const share = d.n / (d.t === 'A' ? allA.n : allB.n);
+    const key = `${d.t}\0${d.g}`;
+    const cellNum = (field, val, step = '1') => editMode
+      ? `<input class="cell-edit" type="number" min="0" step="${step}" data-key="${encodeURIComponent(key)}" data-field="${field}" value="${val}">`
+      : (field === 'cost' ? fmt(val) : val.toLocaleString());
+    return `<tr class="${d.t === 'B' ? 'period-b' : ''} ${isFirstOfGroup ? 'group-sep' : ''}">
+      <td>${d.g} / ${d.t}</td>
+      <td>${pct(share)}</td>
+      <td>${cellNum('cost', d.cost, '0.01')}</td>
+      <td>${d.imp.toLocaleString()}</td>
+      <td>${pct(d.clk / d.imp)}</td>
+      <td>${pct(d.n / d.clk)}</td>
+      <td>${cellNum('n', d.n)}</td>
+      <td>${cellNum('r', d.r)}</td>
+      <td>${pct(d.r / d.n)}</td>
+      <td>${cellNum('pay', d.pay)}</td>
+      <td>${pct(d.pay / d.n)}</td>
+      <td>${fmt(d.cost / d.n)}</td>
+      <td>${fmt(rate(d.cost, d.pay))}</td>
+    </tr>`;
+  }).join('');
+
+  if (editMode) {
+    $('rows').querySelectorAll('input.cell-edit').forEach(inp => {
+      inp.onchange = () => {
+        const [t, g] = decodeURIComponent(inp.dataset.key).split('\0');
+        const field = inp.dataset.field;
+        const row = data.find(d => d.t === t && d.g === g);
+        const val = Number(inp.value);
+        if (!row || !isFinite(val) || val < 0) {
+          showErr('请输入有效的非负数值');
+          inp.value = row ? row[field] : 0;
+          return;
+        }
+        const next = { ...row, [field]: field === 'cost' ? Math.round(val * 100) / 100 : Math.round(val) };
+        if (next.n <= 0 || next.n > next.clk) {
+          showErr(`校验未通过：${g} / ${t} 新增须 > 0 且不超过点击（${next.clk}）`);
+          inp.value = row[field];
+          return;
+        }
+        if (next.r > next.n || next.pay > next.n) {
+          showErr(`校验未通过：${g} / ${t} 回访与支付人数均不能超过新增（${next.n}）`);
+          inp.value = row[field];
+          return;
+        }
+        row[field] = next[field];
+        sourceLabel = sourceLabel.includes('已推演') ? sourceLabel : sourceLabel + ' · 已推演';
+        $('source').textContent = sourceLabel;
+        $('source').className = 'badge warn';
+        showErr('');
+        draw();
+      };
+    });
+  }
+
+  $('table-hint').textContent = editMode
+    ? '模拟推演中：修改消耗 / 新增 / 回访 / 支付后按回车或失焦即可实时重算'
+    : '金额单位：元　 /　 分母为零时显示 —　 /　 可切换右上角「模拟推演」直接改数';
+}
+
+// Events
+$('filter').onchange = draw;
+$('ref-modes').querySelectorAll('button').forEach(btn => {
+  btn.onclick = () => {
+    refMode = btn.dataset.mode;
+    syncRefButtons();
+    draw();
+  };
+});
+$('mix').oninput = () => {
+  customW0 = +$('mix').value / 100;
+  draw();
+};
+$('toggle-edit').onclick = () => {
+  editMode = !editMode;
+  $('toggle-edit').classList.toggle('active', editMode);
+  $('toggle-edit').textContent = editMode ? '退出推演' : '模拟推演';
+  draw();
+};
+$('reset').onclick = () => {
+  const p = PRESETS.find(x => x.id === currentPresetId) || PRESETS[0];
+  refMode = 'midpoint';
+  customW0 = 0.5;
+  $('mix').value = 50;
+  editMode = false;
+  $('toggle-edit').classList.remove('active');
+  $('toggle-edit').textContent = '模拟推演';
+  loadCSV(p.csv, p.source, p.id);
+};
+$('load').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 65536) throw Error('文件超过 64 KB');
+    loadCSV(await file.text(), '本地导入 · 两期对照', null);
+  } catch (err) {
+    showErr(err.message + '。仍保留上次有效数据。');
+  } finally {
+    e.target.value = '';
+  }
+};
+$('export').onclick = () => {
+  const csv = '\uFEFF' + [HEAD, ...data.map(d => [d.t, d.g, d.cost, d.imp, d.clk, d.n, d.r, d.pay].join(','))].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `cohort-lens-${currentPresetId || 'custom'}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// Boot
+renderPresets();
+loadCSV(PRESETS[0].csv, PRESETS[0].source, PRESETS[0].id);
+</script>
+</body>
+</html>
